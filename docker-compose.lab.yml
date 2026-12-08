@@ -1,0 +1,9 @@
+# Local Safe Lab for authorized defensive research testing only.
+# Bound strictly to 127.0.0.1 so the training instance is never exposed to public networks.
+services:
+  juice-shop-lab:
+    image: bkimminich/juice-shop:latest
+    container_name: bountyscope_safe_lab
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped

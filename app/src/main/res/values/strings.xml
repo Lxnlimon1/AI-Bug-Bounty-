@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">BountyScope</string>
+    <string name="auth_tagline">ওয়েবসাইটের নিরাপত্তা দুর্বলতা ও ক্ষতির স্কোর বের করুন</string>
+    <string name="auth_subtitle" formatted="false">ওয়েবসাইটের লিংক দিন, অনুমোদিত প্যাসিভ স্ক্যানে সম্ভাব্য বাগ ও ক্ষতির শতাংশ (0%–100%) দেখুন এবং রিপোর্ট তৈরি করুন।</string>
+    <string name="sign_in_with_google">Google দিয়ে শুরু করুন</string>
+    <string name="sign_out">সাইন আউট</string>
+    <string name="emergency_stop">STOP</string>
+    <string name="emergency_resume">চালু করুন</string>
+    <string name="nav_scanner">বাগ স্ক্যান</string>
+    <string name="nav_programs">প্রোগ্রাম</string>
+    <string name="nav_findings">রিপোর্ট</string>
+    <string name="nav_control">AI ও সেটিংস</string>
+</resources>

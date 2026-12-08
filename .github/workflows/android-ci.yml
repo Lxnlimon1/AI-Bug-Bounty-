@@ -1,0 +1,38 @@
+name: BountyScope Android CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+# Principle of least privilege — CI never accesses external bug bounty targets.
+permissions:
+  contents: read
+
+jobs:
+  verify-android-and-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Secret-leak preflight check
+        run: |
+          if grep -rnE 'AIza[0-9A-Za-z_-]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{20,}' app/src/; then
+            echo "Hardcoded secret pattern detected!"
+            exit 1
+          fi
+
+      - name: Run unit tests (Scope, SSRF, CVSS4, QC, AI Guard)
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Compile Android debug build
+        run: ./gradlew :app:compileDebugKotlin

@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "ResearchProgram": {
+      "title": "ResearchProgram",
+      "description": "Authorized bug bounty or VDP program with parsed scope and rate-limit policy.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "platform": {
+          "type": "string",
+          "enum": ["HACKERONE", "BUGCROWD", "INTIGRITI", "YESWEHACK", "DIRECT_VDP", "SAFE_LAB"]
+        },
+        "rewardType": {
+          "type": "string",
+          "enum": ["PAID_BOUNTY", "VDP_NO_BOUNTY", "DISCRETIONARY"]
+        },
+        "policyUrl": { "type": "string" },
+        "inScopeDomains": { "type": "array" },
+        "outOfScopeDomains": { "type": "array" },
+        "permittedTechniques": { "type": "array" },
+        "prohibitedTechniques": { "type": "array" },
+        "maxRequestsPerMinute": { "type": "integer" },
+        "favorite": { "type": "boolean" },
+        "humanApproved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "name", "platform", "rewardType", "policyUrl",
+        "inScopeDomains", "outOfScopeDomains", "permittedTechniques",
+        "prohibitedTechniques", "maxRequestsPerMinute",
+        "favorite", "humanApproved", "createdAt", "updatedAt"
+      ]
+    },
+    "VulnerabilityFinding": {
+      "title": "VulnerabilityFinding",
+      "description": "Vulnerability finding tracked through 7-stage verification, CVSS 4.0 scoring, and QC report approval.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "programId": { "type": "string" },
+        "title": { "type": "string" },
+        "affectedAsset": { "type": "string" },
+        "category": { "type": "string" },
+        "severity": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "CONFIRMED", "LIKELY", "UNVERIFIED", "FALSE_POSITIVE",
+            "DUPLICATE", "OUT_OF_SCOPE", "MANUAL_REVIEW_REQUIRED"
+          ]
+        },
+        "cvssScore": { "type": "number" },
+        "cvssVector": { "type": "string" },
+        "summary": { "type": "string" },
+        "preconditions": { "type": "string" },
+        "reproductionSteps": { "type": "string" },
+        "safePoc": { "type": "string" },
+        "actualResult": { "type": "string" },
+        "expectedResult": { "type": "string" },
+        "impact": { "type": "string" },
+        "evidence": { "type": "string" },
+        "remediation": { "type": "string" },
+        "aiReviewNote": { "type": "string" },
+        "humanApprovedForExport": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "programId", "title", "affectedAsset", "category",
+        "severity", "verificationStatus", "cvssScore", "cvssVector",
+        "summary", "preconditions", "reproductionSteps", "safePoc",
+        "actualResult", "expectedResult", "impact", "evidence",
+        "remediation", "aiReviewNote", "humanApprovedForExport",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ScanJob": {
+      "title": "ScanJob",
+      "description": "Passive scan or recon job history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "programId": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "mode": { "type": "string", "enum": ["PASSIVE", "SAFE_LAB"] },
+        "status": {
+          "type": "string",
+          "enum": ["RUNNING", "COMPLETED", "CANCELLED", "BLOCKED", "FAILED"]
+        },
+        "findingsDetected": { "type": "integer" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "programId", "targetUrl", "mode", "status",
+        "findingsDetected", "summary", "createdAt", "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable append-only audit trail entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["ALLOWED", "BLOCKED", "STOPPED", "INFO", "ERROR"] },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "target", "outcome", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/programs/{programId}": {
+      "schema": { "$ref": "#/entities/ResearchProgram" },
+      "description": "User-owned monitored bug bounty programs."
+    },
+    "/users/{userId}/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/VulnerabilityFinding" },
+      "description": "User-owned vulnerability findings and reports."
+    },
+    "/users/{userId}/scan_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ScanJob" },
+      "description": "User-owned passive scan history."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Append-only security audit log."
+    }
+  }
+}

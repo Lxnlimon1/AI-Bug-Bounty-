@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidProgram(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.platform in ['HACKERONE', 'BUGCROWD', 'INTIGRITI', 'YESWEHACK', 'DIRECT_VDP', 'SAFE_LAB'] &&
+             data.rewardType in ['PAID_BOUNTY', 'VDP_NO_BOUNTY', 'DISCRETIONARY'] &&
+             data.policyUrl is string && data.policyUrl.size() <= 500 &&
+             isBoundedStringList(data.inScopeDomains, 50) &&
+             isBoundedStringList(data.outOfScopeDomains, 50) &&
+             isBoundedStringList(data.permittedTechniques, 20) &&
+             isBoundedStringList(data.prohibitedTechniques, 20) &&
+             data.maxRequestsPerMinute is int &&
+             data.maxRequestsPerMinute >= 1 && data.maxRequestsPerMinute <= 120 &&
+             data.favorite is bool &&
+             data.humanApproved is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFinding(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.programId) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+             data.affectedAsset is string && data.affectedAsset.size() >= 1 && data.affectedAsset.size() <= 300 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.severity in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] &&
+             data.verificationStatus in ['CONFIRMED', 'LIKELY', 'UNVERIFIED', 'FALSE_POSITIVE', 'DUPLICATE', 'OUT_OF_SCOPE', 'MANUAL_REVIEW_REQUIRED'] &&
+             (data.cvssScore is float || data.cvssScore is int) &&
+             data.cvssScore >= 0 && data.cvssScore <= 10 &&
+             data.cvssVector is string && data.cvssVector.size() <= 160 &&
+             data.summary is string && data.summary.size() <= 4000 &&
+             data.preconditions is string && data.preconditions.size() <= 2000 &&
+             data.reproductionSteps is string && data.reproductionSteps.size() <= 4000 &&
+             data.safePoc is string && data.safePoc.size() <= 4000 &&
+             data.actualResult is string && data.actualResult.size() <= 2000 &&
+             data.expectedResult is string && data.expectedResult.size() <= 2000 &&
+             data.impact is string && data.impact.size() <= 4000 &&
+             data.evidence is string && data.evidence.size() <= 4000 &&
+             data.remediation is string && data.remediation.size() <= 4000 &&
+             data.aiReviewNote is string && data.aiReviewNote.size() <= 2000 &&
+             data.humanApprovedForExport is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScanJob(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.programId) &&
+             data.targetUrl is string && data.targetUrl.size() >= 1 && data.targetUrl.size() <= 300 &&
+             data.mode in ['PASSIVE', 'SAFE_LAB'] &&
+             data.status in ['RUNNING', 'COMPLETED', 'CANCELLED', 'BLOCKED', 'FAILED'] &&
+             data.findingsDetected is int && data.findingsDetected >= 0 && data.findingsDetected <= 500 &&
+             data.summary is string && data.summary.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+             data.target is string && data.target.size() <= 300 &&
+             data.outcome in ['ALLOWED', 'BLOCKED', 'STOPPED', 'INFO', 'ERROR'] &&
+             data.details is string && data.details.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list, write: if false;
+
+      match /programs/{programId} {
+        allow get: if isOwner(userId) && isValidId(programId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(programId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'platform', 'rewardType', 'policyUrl',
+                           'inScopeDomains', 'outOfScopeDomains', 'permittedTechniques',
+                           'prohibitedTechniques', 'maxRequestsPerMinute',
+                           'favorite', 'humanApproved', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'platform', 'rewardType', 'policyUrl',
+                           'inScopeDomains', 'outOfScopeDomains', 'permittedTechniques',
+                           'prohibitedTechniques', 'maxRequestsPerMinute',
+                           'favorite', 'humanApproved', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProgram(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(programId) &&
+                         isValidProgram(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'platform', 'rewardType', 'policyUrl',
+                           'inScopeDomains', 'outOfScopeDomains', 'permittedTechniques',
+                           'prohibitedTechniques', 'maxRequestsPerMinute',
+                           'favorite', 'humanApproved', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(programId);
+      }
+
+      match /findings/{findingId} {
+        allow get: if isOwner(userId) && isValidId(findingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(findingId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'programId', 'title', 'affectedAsset', 'category',
+                           'severity', 'verificationStatus', 'cvssScore', 'cvssVector',
+                           'summary', 'preconditions', 'reproductionSteps', 'safePoc',
+                           'actualResult', 'expectedResult', 'impact', 'evidence',
+                           'remediation', 'aiReviewNote', 'humanApprovedForExport',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'programId', 'title', 'affectedAsset', 'category',
+                           'severity', 'verificationStatus', 'cvssScore', 'cvssVector',
+                           'summary', 'preconditions', 'reproductionSteps', 'safePoc',
+                           'actualResult', 'expectedResult', 'impact', 'evidence',
+                           'remediation', 'aiReviewNote', 'humanApprovedForExport',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFinding(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(findingId) &&
+                         isValidFinding(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().programId == existing().programId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'affectedAsset', 'category', 'severity',
+                           'verificationStatus', 'cvssScore', 'cvssVector',
+                           'summary', 'preconditions', 'reproductionSteps', 'safePoc',
+                           'actualResult', 'expectedResult', 'impact', 'evidence',
+                           'remediation', 'aiReviewNote', 'humanApprovedForExport', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(findingId);
+      }
+
+      match /scan_jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'programId', 'targetUrl', 'mode', 'status',
+                           'findingsDetected', 'summary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'programId', 'targetUrl', 'mode', 'status',
+                           'findingsDetected', 'summary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidScanJob(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         isValidScanJob(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().programId == existing().programId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'findingsDetected', 'summary', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'action', 'target', 'outcome', 'details', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'action', 'target', 'outcome', 'details', 'createdAt'
+                         ]) &&
+                         isValidAuditLog(incoming(), userId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "BountyScope",
+  "description": "Authorized multi-AI bug bounty research platform with strict scope enforcement, passive security analysis, and CVSS 4.0 reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
