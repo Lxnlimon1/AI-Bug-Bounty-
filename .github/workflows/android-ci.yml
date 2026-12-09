@@ -84,7 +84,14 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --max-workers=1 --console=plain --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+        run: |
+          set -o pipefail
+          ls -la app/google-services.json || echo "google-services.json not present"
+          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --max-workers=1 --console=plain -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" 2>&1 | tee build_debug.log || {
+            echo "===== FAILURE SUMMARY (LAST 40 LINES) ====="
+            tail -n 40 build_debug.log
+            exit 1
+          }
 
       - name: Verify APK output
         run: |
