@@ -63,7 +63,9 @@ import com.example.ui.theme.ObsidianBg
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
-    onSelectLanguage: (AppLanguage) -> Unit = {}
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    isFirebaseConfigured: Boolean = true,
+    onContinueStandalone: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -74,15 +76,17 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(250L)
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+    LaunchedEffect(isFirebaseConfigured) {
+        if (isFirebaseConfigured) {
+            kotlinx.coroutines.delay(250L)
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     Scaffold(
@@ -241,6 +245,10 @@ fun AuthScreen(
 
                 Button(
                     onClick = {
+                        if (!isFirebaseConfigured) {
+                            onContinueStandalone()
+                            return@Button
+                        }
                         errorMessage = null
                         isLoading = true
                         onGoogleSignInClicked(
@@ -278,8 +286,17 @@ fun AuthScreen(
                             strokeWidth = 2.5.dp
                         )
                     } else {
+                        val buttonText = if (isFirebaseConfigured) {
+                            strings.signInWithGoogle
+                        } else {
+                            when (activeLang) {
+                                AppLanguage.BN -> "বাগ স্ক্যানার শুরু করুন"
+                                AppLanguage.EN -> "Launch Bug Scanner"
+                                AppLanguage.ES -> "Iniciar Escáner de Bugs"
+                            }
+                        }
                         Text(
-                            text = strings.signInWithGoogle,
+                            text = buttonText,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

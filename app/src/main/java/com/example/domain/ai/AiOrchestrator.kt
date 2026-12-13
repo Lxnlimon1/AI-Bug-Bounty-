@@ -5,6 +5,7 @@ import com.example.security.EncryptedKeyVault
 import com.example.security.KeyVault
 import com.example.security.SecretKeySlot
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.QuotaExceededException
@@ -127,7 +128,7 @@ class GeminiFirebaseProvider : AiProvider {
         createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
     }
 
-    override fun isAvailable(): Boolean = true
+    override fun isAvailable(): Boolean = runCatching { FirebaseApp.getInstance() }.isSuccess
 
     private fun isTransientFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) return true

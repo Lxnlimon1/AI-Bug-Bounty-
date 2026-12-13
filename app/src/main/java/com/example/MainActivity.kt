@@ -26,6 +26,7 @@ import com.example.domain.scanner.SafePassiveScanner
 import com.example.domain.scope.ScopeAuthorizationEngine
 import com.example.security.EncryptedKeyVault
 import com.example.security.configureAppCheck
+import com.example.security.isFirebaseInitialized
 import com.example.ui.BountyScopeApp
 import com.example.ui.DashboardViewModel
 import com.example.ui.auth.AuthScreen
@@ -36,6 +37,7 @@ import com.example.ui.i18n.stringsFor
 import com.example.ui.theme.BountyScopeTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
@@ -61,28 +63,42 @@ private fun BountyScopeRoot() {
     val appLanguage by languageStore.language.collectAsStateWithLifecycle()
     val appStrings = remember(appLanguage) { stringsFor(appLanguage) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseReady = remember(context) { isFirebaseInitialized(context) }
+    var currentUser by remember {
+        mutableStateOf<FirebaseUser?>(
+            if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+        )
+    }
+    var localStandaloneUid by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            runCatching { Firebase.auth.addAuthStateListener(listener) }
+            onDispose { runCatching { Firebase.auth.removeAuthStateListener(listener) } }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     CompositionLocalProvider(
         LocalAppLanguage provides appLanguage,
         LocalAppStrings provides appStrings
     ) {
-        val user = currentUser
-        if (user == null) {
+        val effectiveUid = currentUser?.uid ?: localStandaloneUid
+        if (effectiveUid == null) {
             AuthScreen(
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-                onSelectLanguage = languageStore::setLanguage
+                onAuthSuccess = {
+                    currentUser = if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+                },
+                onSelectLanguage = languageStore::setLanguage,
+                isFirebaseConfigured = firebaseReady,
+                onContinueStandalone = { localStandaloneUid = "local_researcher" }
             )
         } else {
-            val uid = user.uid
+            val uid = effectiveUid
             key(uid) {
                 val dashboardViewModel: DashboardViewModel = viewModel(
                     key = uid,
@@ -109,9 +125,13 @@ private fun BountyScopeRoot() {
                 )
                 BountyScopeApp(
                     viewModel = dashboardViewModel,
-                    userEmail = user.email ?: user.displayName ?: "Researcher",
+                    userEmail = currentUser?.email ?: currentUser?.displayName ?: "Local Researcher",
                     context = context,
-                    onSelectLanguage = languageStore::setLanguage
+                    onSelectLanguage = languageStore::setLanguage,
+                    onSignOutComplete = {
+                        localStandaloneUid = null
+                        currentUser = null
+                    }
                 )
             }
         }

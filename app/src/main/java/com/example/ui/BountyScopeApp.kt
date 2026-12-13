@@ -93,7 +93,8 @@ fun BountyScopeApp(
     viewModel: DashboardViewModel,
     userEmail: String,
     context: Context,
-    onSelectLanguage: (AppLanguage) -> Unit = {}
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    onSignOutComplete: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -375,7 +376,7 @@ fun BountyScopeApp(
                                 onSelectTechnique = viewModel::selectTechnique,
                                 onEvaluateScope = { viewModel.evaluateScopeCheck(programs) },
                                 onRunPassiveScan = { viewModel.runPassiveScan(programs, findings) },
-                                onSignOut = { signOutUser(credentialManager, scope) }
+                                onSignOut = { signOutUser(credentialManager, scope, onSignOutComplete) }
                             )
                         }
                     }
